@@ -359,3 +359,9 @@ button.row.selected { background: rgba(255,210,31,.14); border-bottom-color: var
 }
 
 .row-sub { display: block; }
+
+/* Ladebildschirm für 3D-Menschenmodelle */
+#loadbar { height: 10px; border-radius: 6px; background: rgba(255,255,255,.14); overflow: hidden; margin: 14px 0 6px; }
+#loadbar-fill { height: 100%; width: 0%; border-radius: 6px; background: #ffc21c; transition: width .25s ease; }
+#loadbar-text { margin: 0 0 10px; opacity: .9; font-size: 12px; font-weight: 700; }
+#btn-start:disabled { opacity: .55; filter: grayscale(.4); }

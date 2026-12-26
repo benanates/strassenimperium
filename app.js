@@ -1,4 +1,7 @@
 import * as THREE from "three";
+import { GLTFLoader } from "./addons/GLTFLoader.js?v=4";
+import { clone as skeletonClone } from "./addons/SkeletonUtils.js?v=4";
+import { MeshoptDecoder } from "./addons/meshopt_decoder.module.js?v=4";
 /* Straßenimperium 3D – fiktives Straßen-Handelsspiel (PWA, offline-fähig)
    Third-Person-Nachtstadt mit Three.js (lokal gebündelt, MIT-Lizenz). */
 
@@ -28,9 +31,9 @@ const SUPPLIERS = [
   { id: "gross",    name: "Der Großhändler", hood: "Gewerbegebiet",     rep: 260, factor: 0.52, stock: PRODUCTS.map(p => p.id), note: "Alles, beste Kurse – für echte Player." }
 ];
 
-const NPC_NAMES = ["Murat", "Kevin", "Deniz", "Lukas", "Emre", "Jonas", "Yusuf", "Marco", "Finn", "Omar",
-  "Leon", "Serkan", "Tim", "Ali", "Niklas", "Baran", "David", "Can", "Paul", "Rami",
-  "Lea", "Mia", "Sara", "Lena", "Aylin", "Emma", "Zeynep", "Julia", "Meryem", "Nina"];
+const NPC_NAMES_M = ["Murat", "Kevin", "Deniz", "Lukas", "Emre", "Jonas", "Yusuf", "Marco", "Finn", "Omar",
+  "Leon", "Serkan", "Tim", "Ali", "Niklas", "Baran", "David", "Can", "Paul", "Rami"];
+const NPC_NAMES_F = ["Lea", "Mia", "Sara", "Lena", "Aylin", "Emma", "Zeynep", "Julia", "Meryem", "Nina"];
 const MOODS = [
   { id: "entspannt", label: "entspannt", pay: 1.0, quote: "Ey, hast du was Gutes für mich?" },
   { id: "gestresst", label: "gestresst", pay: 1.08, quote: "Bruder, ich brauch schnell was. Was hast du da?" },
@@ -39,10 +42,6 @@ const MOODS = [
   { id: "kenner", label: "Kenner", pay: 1.18, quote: "Ich zahl gut, aber nur für Qualität. Static oder Frozen da?" },
   { id: "knapp", label: "knapp bei Kasse", pay: 0.9, quote: "Hab nicht viel Cash, aber irgendwas geht doch, oder?" }
 ];
-const SKIN = ["#f1c27d", "#e0ac69", "#c68642", "#8d5524", "#ffdbac", "#a0663a"];
-const CLOTHES = ["#22252f", "#5b2333", "#1d3557", "#2d6a4f", "#6d597a", "#9c6644", "#343a40", "#7f1d1d", "#155e75", "#3f3d56", "#854d0e", "#581c87", "#0f766e", "#9a3412"];
-const PANTS = ["#1f2430", "#2b3a55", "#3a3a3a", "#4a3728", "#22223b", "#5c6770"];
-const HAIR = ["#14100c", "#2b1d12", "#4a2f18", "#7a5230", "#b08954", "#d9c39a", "#3a3a3a"];
 
 // ---------- Spielstand ----------
 const SAVE_KEY = "strassenimperium-save-v1";
@@ -150,6 +149,34 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0c0d12);
 scene.fog = new THREE.FogExp2(0x141118, 0.0072);
+// Prozedurale Nachtstadt-Umgebung für realistische Reflexionen auf Lack, Glas, Haut und nassem Asphalt
+(function buildEnvironment() {
+  const c = document.createElement("canvas");
+  c.width = 1024; c.height = 512;
+  const g = c.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 0, 512);
+  grad.addColorStop(0, "#10182e"); grad.addColorStop(0.42, "#2a2130");
+  grad.addColorStop(0.55, "#5a3d24"); grad.addColorStop(0.62, "#191410");
+  grad.addColorStop(1, "#050505");
+  g.fillStyle = grad; g.fillRect(0, 0, 1024, 512);
+  // Warme Straßenlaternen + Neon-Punkte als Reflexionslichter
+  for (let i = 0; i < 90; i++) {
+    const x = Math.random() * 1024, y = 235 + Math.random() * 70;
+    const r = 4 + Math.random() * 22;
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    const warm = Math.random() < 0.72;
+    rg.addColorStop(0, warm ? "rgba(255,190,90,.95)" : "rgba(120,200,255,.9)");
+    rg.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = rg;
+    g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(tex).texture;
+  tex.dispose(); pmrem.dispose();
+})();
 
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 420);
 
@@ -229,12 +256,12 @@ function canvasTexture(w, h, draw) {
   draw(c.getContext("2d"), w, h);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
-const asphaltTex = canvasTexture(256, 256, (g, w, h) => {
+const asphaltTex = canvasTexture(512, 512, (g, w, h) => {
   g.fillStyle = "#191c24"; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 5200; i++) {
+  for (let i = 0; i < 21000; i++) {
     const v = randi(18, 62);
     g.fillStyle = "rgb(" + v + "," + (v + 3) + "," + (v + 9) + ")";
     g.fillRect(rand(0, w), rand(0, h), rand(1, 2.6), rand(1, 2.6));
@@ -254,9 +281,9 @@ const asphaltTex = canvasTexture(256, 256, (g, w, h) => {
 });
 asphaltTex.wrapS = asphaltTex.wrapT = THREE.RepeatWrapping;
 
-const sidewalkTex = canvasTexture(256, 256, (g, w, h) => {
+const sidewalkTex = canvasTexture(512, 512, (g, w, h) => {
   g.fillStyle = "#3a3f4c"; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 3600; i++) {
+  for (let i = 0; i < 14500; i++) {
     const v = randi(48, 92);
     g.fillStyle = "rgb(" + v + "," + (v + 4) + "," + (v + 12) + ")";
     g.fillRect(rand(0, w), rand(0, h), 2, 2);
@@ -269,9 +296,9 @@ sidewalkTex.wrapS = sidewalkTex.wrapT = THREE.RepeatWrapping;
 
 // Fassaden: mehrere Varianten mit Fenstern, Balkonen, Klimaanlagen
 function facadeTexture(base, trim) {
-  return canvasTexture(256, 512, (g, w, h) => {
+  return canvasTexture(512, 1024, (g, w, h) => {
     g.fillStyle = base; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 10400; i++) {
       g.fillStyle = "rgba(" + (Math.random() < 0.5 ? "255,255,255" : "0,0,0") + "," + rand(0.02, 0.07) + ")";
       g.fillRect(rand(0, w), rand(0, h), rand(2, 9), rand(2, 9));
     }
@@ -375,7 +402,7 @@ function roadPlane(w, d, x, z, repeatX, repeatY) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.32, metalness: 0.24 }));
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.24, metalness: 0.32, envMapIntensity: 1.15 }));
   m.rotation.x = -Math.PI / 2;
   m.position.set(x, 0.02, z);
   m.receiveShadow = true;
@@ -388,7 +415,7 @@ function sidewalkBox(w, d, x, z) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(Math.max(1, w / 6), Math.max(1, d / 6));
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, d),
-    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0.05 }));
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.08, envMapIntensity: 0.5 }));
   m.position.set(x, 0.11, z);
   m.receiveShadow = true;
   scene.add(m);
@@ -665,11 +692,23 @@ function buildTree(x, z) {
     new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 1 }));
   trunk.position.y = 1.7; trunk.castShadow = true;
   g.add(trunk);
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x1d4028, roughness: 1 });
-  const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x265233, roughness: 1 });
-  for (let i = 0; i < 5; i++) {
-    const s = new THREE.Mesh(new THREE.SphereGeometry(rand(0.9, 1.5), 10, 8), i % 2 ? leafMat : leafMat2);
-    s.position.set(rand(-0.8, 0.8), rand(3.1, 4.4), rand(-0.8, 0.8));
+  // Äste
+  const branchMat = new THREE.MeshStandardMaterial({ color: 0x2e2118, roughness: 1 });
+  for (let i = 0; i < 4; i++) {
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.07, 1.5, 5), branchMat);
+    const a = i / 4 * Math.PI * 2 + rand(-0.4, 0.4);
+    br.position.set(Math.cos(a) * 0.45, 3.15, Math.sin(a) * 0.45);
+    br.rotation.z = Math.cos(a) * 0.75; br.rotation.x = -Math.sin(a) * 0.75;
+    br.castShadow = true;
+    g.add(br);
+  }
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x1a3824, roughness: 1, flatShading: true });
+  const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x24492e, roughness: 1, flatShading: true });
+  for (let i = 0; i < 9; i++) {
+    const s = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(0.55, 1.05), 1), i % 2 ? leafMat : leafMat2);
+    s.position.set(rand(-0.95, 0.95), rand(3.3, 4.7), rand(-0.95, 0.95));
+    s.scale.y = rand(0.75, 1.05);
+    s.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
     s.castShadow = true;
     g.add(s);
   }
@@ -929,245 +968,190 @@ policeCar.visible = false;
 scene.add(policeCar);
 const police = { active: false, x: -300, z: -3.1, dir: 1, cooldown: 20, speed: 17 };
 
-// ---------- Personen ----------
-function mat(color, rough) {
-  return new THREE.MeshStandardMaterial({ color, roughness: rough === undefined ? 0.82 : rough, metalness: 0.03 });
+// ---------- Personen: echte 3D-Menschenmodelle (Microsoft Rocketbox, MIT) ----------
+// Texturierte, geriggte GLB-Modelle mit Motion-Capture-Animationen statt Primitiven.
+const MODEL_DEFS = [
+  { id: "player", url: "models/player.glb?v=4", sex: "male" },
+  { id: "npc-m1", url: "models/npc-m1.glb?v=4", sex: "male" },
+  { id: "npc-m2", url: "models/npc-m2.glb?v=4", sex: "male" },
+  { id: "npc-m3", url: "models/npc-m3.glb?v=4", sex: "male" },
+  { id: "npc-m4", url: "models/npc-m4.glb?v=4", sex: "male" },
+  { id: "npc-f1", url: "models/npc-f1.glb?v=4", sex: "female" },
+  { id: "npc-f2", url: "models/npc-f2.glb?v=4", sex: "female" }
+];
+const modelTemplates = {};   // id -> THREE.Group (Vorlage zum Klonen)
+const animClips = { male: {}, female: {} };
+const pendingPeople = [];    // Platzhalter, die nach dem Laden gefüllt werden
+let modelsReady = false, modelsFailed = false;
+
+function setLoadProgress(done, total, label) {
+  const bar = $("loadbar-fill"), txt = $("loadbar-text"), btn = $("btn-start");
+  if (bar) bar.style.width = Math.round(done / total * 100) + "%";
+  if (txt) txt.textContent = label;
+  if (btn && done < total) { btn.disabled = true; btn.textContent = "Lädt… " + Math.round(done / total * 100) + "%"; }
 }
+
+async function loadPeopleModels() {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const jobs = [
+    ...MODEL_DEFS.map(d => ({ kind: "model", ...d })),
+    { kind: "anims", id: "anims-male", url: "models/anims-male.glb?v=4", sex: "male" },
+    { kind: "anims", id: "anims-female", url: "models/anims-female.glb?v=4", sex: "female" }
+  ];
+  let done = 0;
+  setLoadProgress(0, jobs.length, "Menschenmodelle werden geladen…");
+  await Promise.all(jobs.map(async job => {
+    try {
+      const gltf = await loader.loadAsync(job.url);
+      if (job.kind === "model") {
+        gltf.scene.traverse(o => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = false;
+            o.frustumCulled = false; // SkinnedMesh-Bounds sind sonst falsch
+            if (o.material) {
+              o.material.roughness = Math.min(1, (o.material.roughness ?? 0.8));
+              if (o.material.map) o.material.map.anisotropy = 4;
+            }
+          }
+        });
+        modelTemplates[job.id] = gltf.scene;
+      } else {
+        for (const clip of gltf.animations) animClips[job.sex][clip.name] = clip;
+      }
+    } catch (e) {
+      console.warn("Modell konnte nicht geladen werden:", job.url, e);
+    }
+    done++;
+    setLoadProgress(done, jobs.length, "Menschenmodelle werden geladen… (" + done + "/" + jobs.length + ")");
+  }));
+  modelsReady = Object.keys(modelTemplates).length > 0;
+  modelsFailed = !modelsReady;
+  // Alle wartenden Figuren mit echten Modellen füllen
+  for (const entry of pendingPeople.splice(0)) fillPerson(entry.group, entry.look);
+  const btn = $("btn-start");
+  if (btn) {
+    btn.disabled = false;
+    btn.textContent = "Spiel starten";
+  }
+  const txt = $("loadbar-text");
+  if (txt) txt.textContent = modelsFailed
+    ? "Modelle konnten nicht geladen werden – Spiel läuft trotzdem, bitte Verbindung prüfen."
+    : "Bereit. Echte 3D-Menschen, Motion-Capture-Animationen.";
+  const bar = $("loadbar-fill");
+  if (bar) bar.style.width = "100%";
+}
+
+function pickModelId(look) {
+  if (look.player && modelTemplates.player) return "player";
+  const pool = MODEL_DEFS.filter(d => d.id !== "player" && d.sex === (look.female ? "female" : "male") && modelTemplates[d.id]);
+  const any = MODEL_DEFS.filter(d => modelTemplates[d.id]);
+  const list = pool.length ? pool : any;
+  if (!list.length) return null;
+  return list[(look.modelSeed || 0) % list.length].id;
+}
+
+function fillPerson(group, look) {
+  const id = pickModelId(look);
+  if (!id) return;
+  const def = MODEL_DEFS.find(d => d.id === id);
+  const model = skeletonClone(modelTemplates[id]);
+  // Material-Varianten: Kleidung leicht einfärben, Haut/Gesicht unverändert lassen
+  const tint = look.tint;
+  model.traverse(o => {
+    if (o.isMesh && o.material) {
+      o.castShadow = quality === "high";
+      o.frustumCulled = false;
+      if (tint && /_body$/.test(o.material.name || "")) {
+        o.material = o.material.clone();
+        o.material.color = new THREE.Color(tint);
+      }
+    }
+  });
+  model.scale.setScalar(look.scale || 1);
+  group.add(model);
+  const mixer = new THREE.AnimationMixer(model);
+  const clips = animClips[def.sex] || {};
+  const actions = {};
+  for (const name of ["idle_breathe", "idle_look_around", "walk", "stroll", "talk", "listen", "phone_text", "wave"]) {
+    if (clips[name]) {
+      actions[name] = mixer.clipAction(clips[name]);
+      actions[name].setLoop(THREE.LoopRepeat, Infinity);
+    }
+  }
+  group.userData.mixer = mixer;
+  group.userData.actions = actions;
+  group.userData.currentAction = null;
+  group.userData.modelRoot = model;
+  // Zufälliger Startpunkt in der Animation, damit nicht alle synchron laufen
+  group.userData.animOffset = Math.random() * 2;
+  setPersonAction(group, "idle_breathe", 1, 0);
+}
+
+function setPersonAction(group, name, timeScale, fade) {
+  const u = group.userData;
+  if (!u.actions || !u.actions[name]) return;
+  const next = u.actions[name];
+  next.timeScale = timeScale || 1;
+  if (u.currentAction === next) return;
+  next.reset();
+  next.time = (u.animOffset || 0) % Math.max(0.1, next.getClip().duration);
+  next.enabled = true;
+  next.setEffectiveWeight(1);
+  if (u.currentAction && fade > 0) {
+    next.crossFadeFrom(u.currentAction, fade, false);
+  }
+  next.play();
+  u.currentAction = next;
+  u.currentName = name;
+}
+
+// Erzeugt eine Figurengruppe; das echte Modell wird eingesetzt, sobald geladen.
 function buildPerson(look) {
   const g = new THREE.Group();
-  const skin = mat(look.skin, 0.62);
-  const clothes = mat(look.clothes, 0.88);
-  const pants = mat(look.pants, 0.9);
-  const hairM = mat(look.hair, 0.95);
-  const shoeM = mat(pick([0xe8e8ec, 0x14161c, 0xffc21c, 0xff5c5c]), 0.55);
-
-  const hips = new THREE.Group();
-  hips.position.y = 0.98;
-  g.add(hips);
-  // Becken + Oberkörper (Jacke/Hoodie)
-  const pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.14, 4, 10), pants);
-  pelvis.scale.set(1.12, 0.9, 0.82);
-  pelvis.castShadow = true;
-  hips.add(pelvis);
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.255, 0.42, 6, 14), clothes);
-  torso.position.y = 0.42;
-  torso.scale.set(1.18, 1, 0.8);
-  torso.castShadow = true;
-  hips.add(torso);
-  // Reißverschluss / Shirt-Streifen
-  const zip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 0.03),
-    mat(look.shirt || 0xe8e8ec, 0.8));
-  zip.position.set(0, 0.42, 0.215);
-  hips.add(zip);
-  if (look.player) {
-    const chain = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.022, 8, 22),
-      new THREE.MeshStandardMaterial({ color: 0xffc21c, roughness: 0.25, metalness: 0.95 }));
-    chain.position.set(0, 0.66, 0.14);
-    chain.rotation.x = 0.5;
-    hips.add(chain);
-    const pendant = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8),
-      new THREE.MeshStandardMaterial({ color: 0xffd94d, roughness: 0.2, metalness: 1 }));
-    pendant.position.set(0, 0.5, 0.24);
-    hips.add(pendant);
-    const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 0.24), mat(0x1c2130, 0.9));
-    backpack.position.set(0, 0.44, -0.3);
-    backpack.castShadow = true;
-    hips.add(backpack);
-    const bpStripe = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.09, 0.25), mat(0xffc21c, 0.7));
-    bpStripe.position.set(0, 0.56, -0.3);
-    hips.add(bpStripe);
-  }
-  // Arme (Schulter-Gelenke)
-  function arm(side) {
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.33, 0.66, 0);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.3, 4, 10), clothes);
-    upper.position.y = -0.2; upper.castShadow = true;
-    shoulder.add(upper);
-    const elbow = new THREE.Group();
-    elbow.position.y = -0.42;
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.26, 4, 10),
-      look.shortSleeve ? skin : clothes);
-    fore.position.y = -0.17; fore.castShadow = true;
-    elbow.add(fore);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), skin);
-    hand.position.y = -0.38; hand.scale.set(0.85, 1.15, 0.9);
-    elbow.add(hand);
-    shoulder.add(elbow);
-    shoulder.rotation.z = side * 0.09;
-    hips.add(shoulder);
-    return { shoulder, elbow };
-  }
-  const armL = arm(-1), armR = arm(1);
-  // Beine (Hüft-Gelenke)
-  function leg(side) {
-    const hip = new THREE.Group();
-    hip.position.set(side * 0.14, -0.05, 0);
-    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.32, 4, 10), pants);
-    thigh.position.y = -0.24; thigh.castShadow = true;
-    hip.add(thigh);
-    const knee = new THREE.Group();
-    knee.position.y = -0.48;
-    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.3, 4, 10), pants);
-    shin.position.y = -0.2; shin.castShadow = true;
-    knee.add(shin);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, 0.3), shoeM);
-    shoe.position.set(0, -0.42, 0.06); shoe.castShadow = true;
-    knee.add(shoe);
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.32), mat(0xf2f2f5, 0.6));
-    sole.position.set(0, -0.475, 0.06);
-    knee.add(sole);
-    hip.add(knee);
-    hips.add(hip);
-    return { hip, knee };
-  }
-  const legL = leg(-1), legR = leg(1);
-  // Kopf
-  const neck = new THREE.Group();
-  neck.position.y = 0.82;
-  hips.add(neck);
-  const neckMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.16, 10), skin);
-  neckMesh.position.y = 0.02;
-  neck.add(neckMesh);
-  const head = new THREE.Group();
-  head.position.y = 0.24;
-  neck.add(head);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.185, 20, 16), skin);
-  skull.scale.set(0.92, 1.08, 0.98);
-  skull.castShadow = true;
-  head.add(skull);
-  const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), skin);
-  jaw.position.set(0, -0.09, 0.045);
-  jaw.scale.set(0.9, 0.85, 0.95);
-  head.add(jaw);
-  // Nase, Augen, Brauen, Mund
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.09, 8), skin);
-  nose.position.set(0, -0.02, 0.185);
-  nose.rotation.x = Math.PI / 2.4;
-  head.add(nose);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x14100c });
-  for (const ex of [-0.065, 0.065]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), eyeMat);
-    eye.position.set(ex, 0.03, 0.165);
-    head.add(eye);
-    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.016, 0.02), hairM);
-    brow.position.set(ex, 0.085, 0.17);
-    brow.rotation.z = ex < 0 ? -0.12 : 0.12;
-    head.add(brow);
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), skin);
-    ear.position.set(ex * 2.45, 0, 0);
-    ear.scale.set(0.5, 1, 0.75);
-    head.add(ear);
-  }
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.014, 0.02),
-    mat(0x8a4a3a, 0.7));
-  mouth.position.set(0, -0.115, 0.165);
-  head.add(mouth);
-  if (look.beard) {
-    const beard = new THREE.Mesh(new THREE.SphereGeometry(0.155, 16, 12), hairM);
-    beard.position.set(0, -0.1, 0.055);
-    beard.scale.set(0.95, 0.95, 0.95);
-    head.add(beard);
-    const faceCut = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), skin);
-    faceCut.position.set(0, -0.015, 0.075);
-    faceCut.scale.set(0.88, 0.95, 0.9);
-    head.add(faceCut);
-    // Nase/Augen/Mund wieder vor den Bart holen
-    nose.position.z = 0.2;
-    mouth.position.z = 0.185;
-  }
-  // Frisuren
-  if (look.style === "cap") {
-    const capMat = mat(look.cap, 0.8);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), capMat);
-    dome.position.y = 0.045; dome.scale.set(0.95, 0.9, 1);
-    dome.castShadow = true;
-    head.add(dome);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.025, 16, 1, false, -0.7, 1.4), capMat);
-    brim.position.set(0, 0.075, 0.16);
-    brim.scale.set(1, 1, 1.25);
-    head.add(brim);
-  } else if (look.style === "beanie") {
-    const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.205, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
-      mat(look.cap, 0.95));
-    beanie.position.y = 0.05; beanie.scale.set(0.95, 0.95, 1);
-    beanie.castShadow = true;
-    head.add(beanie);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.035, 8, 22), mat(look.cap, 0.95));
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.055;
-    head.add(rim);
-  } else if (look.style === "hood") {
-    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.85), clothes);
-    hood.position.set(0, 0.03, -0.045);
-    hood.scale.set(1, 1.1, 1.05);
-    hood.castShadow = true;
-    head.add(hood);
-    const faceHole = new THREE.Mesh(new THREE.SphereGeometry(0.19, 18, 14), skin);
-    faceHole.position.set(0, -0.01, 0.045);
-    faceHole.scale.set(0.88, 1.05, 0.95);
-    head.add(faceHole);
-    nose.position.z = 0.215;
-    mouth.position.z = 0.2;
-  } else if (look.style === "long") {
-    const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.2, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), hairM);
-    hairTop.position.y = 0.04; hairTop.scale.set(0.97, 1, 1.02);
-    hairTop.castShadow = true;
-    head.add(hairTop);
-    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.55, 0.12), hairM);
-    hairBack.position.set(0, -0.22, -0.15);
-    hairBack.castShadow = true;
-    head.add(hairBack);
-    for (const hx of [-0.17, 0.17]) {
-      const strand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.42, 0.1), hairM);
-      strand.position.set(hx, -0.16, 0.05);
-      head.add(strand);
-    }
-  } else { // kurze Haare / Fade
-    const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.195, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM);
-    hairTop.position.y = 0.05; hairTop.scale.set(0.94, 0.92, 1);
-    hairTop.castShadow = true;
-    head.add(hairTop);
-  }
-  g.scale.setScalar(look.scale || 1);
-  g.userData.parts = { hips, head, armL, armR, legL, legR };
+  g.userData.look = look;
+  g.userData.mixer = null;
+  g.userData.actions = null;
+  g.userData.currentAction = null;
+  if (modelsReady) fillPerson(g, look);
+  else pendingPeople.push({ group: g, look });
   return g;
 }
+
+// dt wird über animatePeople(dt) an alle Mixer verteilt; hier nur Zustandswechsel.
 function animatePerson(mesh, phase, speedFactor, t, talking) {
-  const p = mesh.userData.parts;
-  const run = clamp(speedFactor, 0, 1.6);
-  const swing = Math.sin(phase) * (0.35 + run * 0.45);
-  const moving = speedFactor > 0.04;
-  if (moving) {
-    p.legL.hip.rotation.x = swing;
-    p.legR.hip.rotation.x = -swing;
-    p.legL.knee.rotation.x = Math.max(0, -Math.cos(phase)) * (0.5 + run * 0.7);
-    p.legR.knee.rotation.x = Math.max(0, Math.cos(phase)) * (0.5 + run * 0.7);
-    p.armL.shoulder.rotation.x = -swing * 0.85;
-    p.armR.shoulder.rotation.x = swing * 0.85;
-    p.armL.elbow.rotation.x = -0.35 - Math.max(0, Math.sin(phase)) * 0.5 * run;
-    p.armR.elbow.rotation.x = -0.35 - Math.max(0, -Math.sin(phase)) * 0.5 * run;
-    p.hips.position.y = 0.98 + Math.abs(Math.cos(phase)) * 0.045 * (0.6 + run);
-    p.hips.rotation.x = 0.06 + run * 0.13;
-    p.hips.rotation.y = Math.sin(phase) * 0.07;
-    p.head.rotation.x = -0.04;
+  const u = mesh.userData;
+  if (!u.actions) return;
+  if (speedFactor > 1.05) {
+    // Sprint: Walk-Clip schneller abspielen (Rocketbox hat keinen Run-Clip)
+    setPersonAction(mesh, "walk", 2.15, 0.18);
+    if (u.currentAction) u.currentAction.timeScale = 2.15;
+  } else if (speedFactor > 0.35) {
+    setPersonAction(mesh, "walk", 1.35, 0.22);
+    if (u.currentAction) u.currentAction.timeScale = 1.35;
+  } else if (speedFactor > 0.04) {
+    setPersonAction(mesh, "stroll", 1.15, 0.25);
+    if (u.currentAction) u.currentAction.timeScale = 1.15;
+  } else if (talking) {
+    setPersonAction(mesh, u.actions.talk ? "talk" : "idle_breathe", 1, 0.3);
   } else {
-    const breathe = Math.sin(t * 1.7 + phase) * 0.02;
-    p.legL.hip.rotation.x = lerp(p.legL.hip.rotation.x, 0.03, 0.12);
-    p.legR.hip.rotation.x = lerp(p.legR.hip.rotation.x, -0.03, 0.12);
-    p.legL.knee.rotation.x = lerp(p.legL.knee.rotation.x, 0.04, 0.12);
-    p.legR.knee.rotation.x = lerp(p.legR.knee.rotation.x, 0.04, 0.12);
-    p.armL.shoulder.rotation.x = breathe;
-    p.armR.shoulder.rotation.x = talking ? -0.55 + Math.sin(t * 5.2) * 0.22 : -breathe;
-    p.armL.elbow.rotation.x = -0.22;
-    p.armR.elbow.rotation.x = talking ? -0.9 + Math.cos(t * 4.6) * 0.3 : -0.22;
-    p.hips.position.y = 0.98 + breathe * 0.4;
-    p.hips.rotation.x = lerp(p.hips.rotation.x, 0.015, 0.1);
-    p.hips.rotation.y = Math.sin(t * 0.6 + phase) * 0.05;
-    p.head.rotation.y = talking ? Math.sin(t * 2.1) * 0.14 : Math.sin(t * 0.45 + phase) * 0.3;
-    p.head.rotation.x = Math.sin(t * 0.8 + phase) * 0.05;
+    // Idle-Varianten je nach Figur, damit die Straße lebendig wirkt
+    const idleName = u.idleVariant || "idle_breathe";
+    setPersonAction(mesh, u.actions[idleName] ? idleName : "idle_breathe", 1, 0.35);
   }
 }
+function animatePeople(dt) {
+  if (playerMesh.userData.mixer) playerMesh.userData.mixer.update(dt);
+  for (const n of npcs) {
+    if (!n.mesh || !n.mesh.userData.mixer) continue;
+    // Ferne NPCs seltener animieren (Performance)
+    const d = Math.hypot(n.pos.x - player.pos.x, n.pos.z - player.pos.z);
+    if (d > 55 && quality !== "high") continue;
+    n.mesh.userData.mixer.update(d > 55 ? dt * 0.5 : dt);
+  }
+}
+
 function nameSprite(name, colorHex) {
   const tex = canvasTexture(320, 96, (g, w, h) => {
     g.fillStyle = "rgba(6,9,20,.72)";
@@ -1188,19 +1172,16 @@ function nameSprite(name, colorHex) {
     map: tex, transparent: true, depthWrite: false
   }));
   sprite.scale.set(2.15, 0.65, 1);
-  sprite.position.y = 2.32;
+  sprite.position.y = 2.08;
   return sprite;
 }
 
 // ---------- Spieler & NPCs ----------
 const player = {
-  pos: new THREE.Vector3(-14, 0, 10.4),
+  pos: new THREE.Vector3(-18, 0, 9.8),
   heading: Math.PI / 2, phase: 0, speedFactor: 0, moving: false
 };
-const playerMesh = buildPerson({
-  skin: "#c68642", clothes: "#14161f", pants: "#1f2430", hair: "#14100c",
-  cap: "#ffc21c", style: "cap", beard: true, player: true, scale: 1.02, shirt: "#ffc21c"
-});
+const playerMesh = buildPerson({ player: true, female: false, scale: 1.0, modelSeed: 0 });
 playerMesh.position.copy(player.pos);
 scene.add(playerMesh);
 
@@ -1216,19 +1197,16 @@ function makeNPCData() {
   const female = Math.random() < 0.34;
   const side = Math.random() < 0.5 ? -1 : 1;
   return {
-    name: pick(NPC_NAMES), mood, want,
+    name: pick(female ? NPC_NAMES_F : NPC_NAMES_M), mood, want,
     budget: Math.round(rand(rich ? 120 : 35, rich ? 520 : 190)),
     pos: new THREE.Vector3(rand(-90, 90), 0.22, side * rand(9.2, 12.1)),
     side, heading: Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2,
     speed: rand(1.15, 2.1), phase: rand(0, 6), state: "walk", stateT: rand(2, 9),
     look: {
-      skin: pick(SKIN), clothes: pick(CLOTHES), pants: pick(PANTS), hair: pick(HAIR),
-      cap: pick(CLOTHES),
-      style: female ? pick(["long", "long", "beanie", "cap"]) : pick(["cap", "hood", "hair", "hair", "beanie"]),
-      beard: !female && Math.random() < 0.55,
-      shortSleeve: Math.random() < 0.25,
-      shirt: pick([0xe8e8ec, 0xffc21c, 0xff5c5c, 0x57c7ff]),
-      scale: rand(0.94, 1.05)
+      female,
+      modelSeed: randi(0, 99),
+      tint: pick([null, null, "#d8d3c8", "#b9c4d6", "#cbb9a6", "#a8b8a4", "#d6b8b8", "#9fb2c8"]),
+      scale: rand(0.96, 1.04)
     },
     served: false, mesh: null, label: null
   };
@@ -1240,6 +1218,7 @@ function spawnNPCs() {
     const n = makeNPCData();
     n.pos.x = -90 + i * (180 / 17) + rand(-4, 4);
     n.mesh = buildPerson(n.look);
+    n.mesh.userData.idleVariant = pick(["idle_breathe", "idle_breathe", "idle_look_around", "phone_text", "listen"]);
     n.mesh.position.copy(n.pos);
     n.label = nameSprite(n.name, PRODUCT_BY_ID[n.want].color);
     n.mesh.add(n.label);
@@ -1303,8 +1282,8 @@ for (const ev of ["pointerup", "pointercancel", "pointerleave"])
   sprintBtn.addEventListener(ev, () => { sprintHeld = false; sprintBtn.classList.remove("active"); });
 
 // Kamera: Wischen auf rechter Bildschirmhälfte / Maus ziehen
-let camYaw = Math.PI, camPitch = 0.27;
-let camDist = 7.1;
+let camYaw = Math.PI, camPitch = 0.21;
+let camDist = 5.6;
 let dragId = null, dragLast = null;
 canvas.addEventListener("pointerdown", e => {
   if (e.clientX < window.innerWidth * 0.32 && e.pointerType === "touch") return;
@@ -1978,6 +1957,7 @@ function tryInteract() {
 }
 updateHUD();
 applyQuality();
+loadPeopleModels();
 
 // Auto-Qualität: bei dauerhaft niedrigen FPS sanft runterregeln
 let fpsAcc = 0, fpsCount = 0, fpsChecked = false;
@@ -2022,6 +2002,7 @@ function loop(now) {
     }
     drawMinimap(t);
   }
+  animatePeople(dt);
   updateCamera(dt, t);
   updateEffects(dt, t);
   renderer.render(scene, camera);

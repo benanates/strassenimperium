@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Straßenimperium</title>
 <meta name="description" content="Fiktives Straßen-Handelsspiel in 3D: Lauf durch die Nachtstadt, sprich Leute an, verkaufe deine Ware und bau dein Imperium auf.">
-<meta name="theme-color" content="#0b0e1a">
+<meta name="theme-color" content="#12100c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
@@ -13,9 +13,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Straßenimperium">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <script type="importmap">
-{ "imports": { "three": "./three.module.min.js?v=3" } }
+{ "imports": { "three": "./three.module.min.js?v=4" } }
 </script>
 </head>
 <body>
@@ -103,12 +103,14 @@
         <li><strong>3 · Cash machen:</strong> Kurse stehen in €/g. Static &amp; Fresh Frozen sind Premium – Kenner zahlen am meisten.</li>
         <li>SPRINT zum Rennen. Querformat fühlt sich am meisten wie ein echtes Spiel an.</li>
       </ul>
-      <button id="btn-start">Spiel starten</button>
+      <div id="loadbar"><div id="loadbar-fill"></div></div>
+      <p id="loadbar-text">Menschenmodelle werden geladen…</p>
+      <button id="btn-start" disabled>Lädt…</button>
       <button id="btn-reset" class="ghost">Spielstand löschen</button>
       <p class="fineprint">Fiktives Spiel. Alle Personen, Preise und Orte sind erfunden.</p>
     </div>
   </section>
 </div>
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

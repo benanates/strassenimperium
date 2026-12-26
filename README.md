@@ -37,6 +37,11 @@ sind günstiger als der Straßenverkauf, ab 25 g gibt es Mengenrabatt.
 | `style.css` | Design (Schwarz/Creme/Signalgelb, Handy-optimiert) |
 | `app.js` | 3D-Stadt, Personen, Autos, Spiellogik, Markt, Lieferanten |
 | `three.module.min.js` | Three.js 0.160.0 (MIT-Lizenz, siehe unten) |
+| `addons/` | Three.js-Addons lokal: GLTFLoader, SkeletonUtils, BufferGeometryUtils, Meshopt-Decoder (MIT) |
+| `models/player.glb` | Spielfigur: texturiertes 3D-Menschenmodell (Rocketbox, MIT) |
+| `models/npc-m1.glb` … `npc-m4.glb`, `npc-f1.glb`, `npc-f2.glb` | 6 verschiedene NPC-Menschenmodelle (Rocketbox, MIT) |
+| `models/anims-male.glb`, `models/anims-female.glb` | Motion-Capture-Animationen: Idle, Walk, Stroll, Talk u. a. (Rocketbox, MIT) |
+| `models/LICENSE-ROCKETBOX.md`, `models/CREDITS.md` | Lizenz und Credits der Modelle |
 | `manifest.webmanifest` | App-Name, Icon, Vollbild-Modus |
 | `sw.js` | Service Worker für Offline-Betrieb |
 | `icon-192.png`, `icon-512.png` | App-Icons |
@@ -46,15 +51,16 @@ sind günstiger als der Straßenverkauf, ab 25 g gibt es Mengenrabatt.
 
 1. Alle Dateien aus diesem Ordner ins Repository hochladen
    („Add file“ → „Upload files“), direkt in den Root des Repos.
-   Bei Updates die geänderten Dateien ersetzen – wichtig sind
-   `index.html`, `style.css`, `app.js`, `three.module.min.js`,
-   `sw.js`, `manifest.webmanifest` und diese README.
+   **Wichtig:** Die Unterordner `addons/` und `models/` müssen mit
+   hochgeladen werden (Ordner einfach mit ins Upload-Fenster ziehen),
+   sonst fehlen die Menschenmodelle. Bei Updates die geänderten
+   Dateien ersetzen.
 2. Im Repository auf **Settings → Pages**: Source
    **Deploy from a branch**, Branch `main`, Ordner `/ (root)`, **Save**.
 3. Nach ca. 1 Minute ist das Spiel erreichbar unter:
    `https://<dein-github-name>.github.io/strassenimperium/`
 4. Falls auf dem Handy noch die alte Version erscheint: Seite einmal
-   neu laden – der Service Worker holt die neue Version (Cache v2).
+   neu laden – der Service Worker holt die neue Version (Cache v4).
 
 ## Auf dem iPhone installieren (eigene App auf dem Homescreen)
 
@@ -92,10 +98,22 @@ python3 -m http.server 8000
 # dann http://localhost:8000 im Browser öffnen
 ```
 
-## Lizenz-Hinweis
+## Lizenz-Hinweise
 
-`three.module.min.js` ist Three.js 0.160.0, Copyright 2010–2023
-Three.js Authors, MIT-Lizenz (https://threejs.org). Die Datei wird
-unverändert lokal mit ausgeliefert, damit die App offline läuft.
+- `three.module.min.js` und die Dateien in `addons/` sind Three.js
+  0.160.0, Copyright 2010–2023 Three.js Authors, MIT-Lizenz
+  (https://threejs.org). Sie werden lokal mit ausgeliefert, damit
+  die App offline läuft.
+- Die Menschenmodelle und Animationen in `models/` stammen aus der
+  **Microsoft Rocketbox** Avatar Library
+  (https://github.com/microsoft/Microsoft-Rocketbox), Copyright
+  (c) 2020 Microsoft, MIT-Lizenz. Die vollständige Lizenz liegt in
+  `models/LICENSE-ROCKETBOX.md`, Credits in `models/CREDITS.md`.
+  Verwendet wurden die Modelle Male_Adult_17 (Spieler),
+  Male_Adult_09/10/12/20 und Female_Adult_05/14 (NPCs) als
+  optimierte glTF-Dateien (Mid-Detailstufe, Meshopt-komprimiert)
+  aus dem Rocketbox-for-Three.js-Release
+  (https://github.com/ch-bas/rocketbox-threejs, ebenfalls MIT).
+  Die Figuren sind generische Avatare, keine echten Personen.
 
 Alle Personen, Preise und Orte sind erfunden. Reines fiktives Spiel.
