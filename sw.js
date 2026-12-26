@@ -1,11 +1,11 @@
 /* Straßenimperium – Service Worker für Offline-Betrieb */
-const CACHE = "strassenimperium-v2";
+const CACHE = "strassenimperium-v3";
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css",
-  "./app.js",
-  "./three.module.min.js",
+  "./style.css?v=3",
+  "./app.js?v=3",
+  "./three.module.min.js?v=3",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
@@ -28,17 +28,28 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
-  event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then(cached => {
-      const network = fetch(event.request).then(response => {
+  const url = new URL(event.request.url);
+  const isCode = event.request.mode === "navigate" || /\.(html|css|js|webmanifest)$/.test(url.pathname);
+  if (isCode) {
+    // Network-first: neue Versionen kommen sofort an, Cache nur als Offline-Fallback
+    event.respondWith(
+      fetch(event.request).then(response => {
         if (response && response.ok) {
           const copy = response.clone();
           caches.open(CACHE).then(cache => cache.put(event.request, copy));
         }
         return response;
-      }).catch(() => cached);
-      // Cache-first für schnellen Start, Netzwerk aktualisiert im Hintergrund
-      return cached || network;
-    })
+      }).catch(() => caches.match(event.request, { ignoreSearch: true }))
+    );
+    return;
+  }
+  event.respondWith(
+    caches.match(event.request, { ignoreSearch: true }).then(cached => cached || fetch(event.request).then(response => {
+      if (response && response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE).then(cache => cache.put(event.request, copy));
+      }
+      return response;
+    }))
   );
 });
