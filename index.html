@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Straßenimperium</title>
-<meta name="description" content="Fiktives Straßen-Handelsspiel: Lauf durch die Stadt, sprich Leute an, verkaufe deine Ware und bau dein Imperium auf.">
+<meta name="description" content="Fiktives Straßen-Handelsspiel in 3D: Lauf durch die Nachtstadt, sprich Leute an, verkaufe deine Ware und bau dein Imperium auf.">
 <meta name="theme-color" content="#0b0e1a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -14,22 +14,27 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Straßenimperium">
 <link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./three.module.min.js" } }
+</script>
 </head>
 <body>
 <div id="app">
   <canvas id="game"></canvas>
+  <div id="vignette"></div>
 
   <!-- HUD oben -->
   <header id="hud">
     <div class="hud-left">
       <div class="hud-title">STRASSEN<span>IMPERIUM</span></div>
       <div id="hud-day" class="hud-sub">Tag 1 · Nacht</div>
+      <div id="wanted" aria-label="Polizei-Heat"></div>
     </div>
     <div class="hud-stats">
       <div class="stat"><label>Cash</label><strong id="stat-cash">600 €</strong></div>
       <div class="stat"><label>Ruf</label><strong id="stat-rep">0</strong></div>
-      <div class="stat"><label>Heat</label><strong id="stat-heat">0%</strong></div>
-      <div class="stat hide-small"><label>Rucksack</label><strong id="stat-bag">0/100 g</strong></div>
+      <div class="stat" style="display:none"><label>Heat</label><strong id="stat-heat">0%</strong></div>
+      <div class="stat" style="display:none"><label>Rucksack</label><strong id="stat-bag">0/100 g</strong></div>
     </div>
   </header>
 
@@ -37,16 +42,20 @@
   <div id="toast" class="hidden"></div>
   <div id="prompt" class="hidden"></div>
 
+  <!-- Minimap -->
+  <div id="minimap-wrap"><canvas id="minimap" width="132" height="132"></canvas><div id="minimap-n">N</div></div>
+
   <!-- Steuerung -->
   <div id="joystick"><div id="stick"></div></div>
+  <button id="btn-sprint" aria-label="Sprinten">SPRINT</button>
   <button id="btn-interact" aria-label="Ansprechen">ANSPRECHEN</button>
 
   <!-- Untere Navigation -->
   <nav id="tabbar">
-    <button data-tab="street" class="tab active">Straße</button>
+    <button data-tab="street" class="tab active">Spielen</button>
     <button data-tab="market" class="tab">Kurse</button>
-    <button data-tab="suppliers" class="tab">Lieferanten</button>
-    <button data-tab="inventory" class="tab">Inventar</button>
+    <button data-tab="suppliers" class="tab">Einkaufen</button>
+    <button data-tab="inventory" class="tab">Rucksack</button>
     <button data-tab="more" class="tab">Mehr</button>
   </nav>
 
@@ -69,6 +78,7 @@
       <button id="sell-close" aria-label="Schließen">✕</button>
     </div>
     <p id="sell-quote"></p>
+    <div class="sell-steps"><span>1 · Ware wählen</span><span>2 · Menge</span><span>3 · Verkaufen</span></div>
     <div id="sell-products"></div>
     <div id="sell-controls">
       <div class="qty-row">
@@ -86,12 +96,12 @@
   <section id="startscreen">
     <div class="start-card">
       <div class="start-logo">STRASSEN<span>IMPERIUM</span></div>
-      <p class="start-tag">Lauf durch die Nachtstadt, sprich Leute an und verkaufe deine Ware. Kauf günstig bei Lieferanten, beobachte die Kurse und pass auf die Polizei auf.</p>
+      <p class="start-tag">3D-Nachtstadt: Lauf als Person durch die Straßen, sprich Leute direkt an und verkaufe deine Ware. Kauf günstig bei Lieferanten, beobachte die Kurse und pass auf die Polizei auf.</p>
       <ul class="start-how">
-        <li><strong>Laufen:</strong> Joystick links (oder WASD / Pfeiltasten)</li>
-        <li><strong>Verkaufen:</strong> An eine Person ranlaufen, dann ANSPRECHEN (oder Taste E)</li>
-        <li><strong>Einkaufen:</strong> Unten auf „Lieferanten“ tippen</li>
-        <li><strong>Static &amp; Fresh Frozen</strong> bringen richtig Cash – wenn du die richtigen Leute findest.</li>
+        <li><strong>1 · Einkaufen:</strong> Unten auf „Einkaufen“, Ware günstig holen.</li>
+        <li><strong>2 · Verkaufen:</strong> Joystick links zum Laufen, rechts wischen für die Kamera. An eine Person ran, ANSPRECHEN, Deal machen.</li>
+        <li><strong>3 · Cash machen:</strong> Kurse stehen in €/g. Static &amp; Fresh Frozen sind Premium – Kenner zahlen am meisten.</li>
+        <li>SPRINT zum Rennen. Querformat fühlt sich am meisten wie ein echtes Spiel an.</li>
       </ul>
       <button id="btn-start">Spiel starten</button>
       <button id="btn-reset" class="ghost">Spielstand löschen</button>
@@ -99,6 +109,6 @@
     </div>
   </section>
 </div>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

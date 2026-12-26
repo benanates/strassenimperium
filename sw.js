@@ -1,10 +1,11 @@
 /* Straßenimperium – Service Worker für Offline-Betrieb */
-const CACHE = "strassenimperium-v1";
+const CACHE = "strassenimperium-v2";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
+  "./three.module.min.js",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
