@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Straßenimperium</title>
+<meta name="description" content="Fiktives Straßen-Handelsspiel: Lauf durch die Stadt, sprich Leute an, verkaufe deine Ware und bau dein Imperium auf.">
+<meta name="theme-color" content="#0b0e1a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Straßenimperium">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <!-- HUD oben -->
+  <header id="hud">
+    <div class="hud-left">
+      <div class="hud-title">STRASSEN<span>IMPERIUM</span></div>
+      <div id="hud-day" class="hud-sub">Tag 1 · Nacht</div>
+    </div>
+    <div class="hud-stats">
+      <div class="stat"><label>Cash</label><strong id="stat-cash">600 €</strong></div>
+      <div class="stat"><label>Ruf</label><strong id="stat-rep">0</strong></div>
+      <div class="stat"><label>Heat</label><strong id="stat-heat">0%</strong></div>
+      <div class="stat hide-small"><label>Rucksack</label><strong id="stat-bag">0/100 g</strong></div>
+    </div>
+  </header>
+
+  <div id="heatbar"><div id="heatfill"></div></div>
+  <div id="toast" class="hidden"></div>
+  <div id="prompt" class="hidden"></div>
+
+  <!-- Steuerung -->
+  <div id="joystick"><div id="stick"></div></div>
+  <button id="btn-interact" aria-label="Ansprechen">ANSPRECHEN</button>
+
+  <!-- Untere Navigation -->
+  <nav id="tabbar">
+    <button data-tab="street" class="tab active">Straße</button>
+    <button data-tab="market" class="tab">Kurse</button>
+    <button data-tab="suppliers" class="tab">Lieferanten</button>
+    <button data-tab="inventory" class="tab">Inventar</button>
+    <button data-tab="more" class="tab">Mehr</button>
+  </nav>
+
+  <!-- Overlay-Panel -->
+  <section id="panel" class="hidden">
+    <div id="panel-head">
+      <h2 id="panel-title">Panel</h2>
+      <button id="panel-close" aria-label="Schließen">✕</button>
+    </div>
+    <div id="panel-body"></div>
+  </section>
+
+  <!-- Verkaufs-Dialog -->
+  <section id="sellbox" class="hidden">
+    <div id="sell-head">
+      <div>
+        <h2 id="sell-name">Kunde</h2>
+        <div id="sell-meta" class="muted"></div>
+      </div>
+      <button id="sell-close" aria-label="Schließen">✕</button>
+    </div>
+    <p id="sell-quote"></p>
+    <div id="sell-products"></div>
+    <div id="sell-controls">
+      <div class="qty-row">
+        <button id="qty-minus" class="qty-btn">−</button>
+        <div id="qty-display">1 g</div>
+        <button id="qty-plus" class="qty-btn">+</button>
+        <button id="qty-max" class="qty-btn wide">Max</button>
+      </div>
+      <div id="sell-total"></div>
+      <button id="btn-sell">Verkaufen</button>
+    </div>
+  </section>
+
+  <!-- Startbildschirm -->
+  <section id="startscreen">
+    <div class="start-card">
+      <div class="start-logo">STRASSEN<span>IMPERIUM</span></div>
+      <p class="start-tag">Lauf durch die Nachtstadt, sprich Leute an und verkaufe deine Ware. Kauf günstig bei Lieferanten, beobachte die Kurse und pass auf die Polizei auf.</p>
+      <ul class="start-how">
+        <li><strong>Laufen:</strong> Joystick links (oder WASD / Pfeiltasten)</li>
+        <li><strong>Verkaufen:</strong> An eine Person ranlaufen, dann ANSPRECHEN (oder Taste E)</li>
+        <li><strong>Einkaufen:</strong> Unten auf „Lieferanten“ tippen</li>
+        <li><strong>Static &amp; Fresh Frozen</strong> bringen richtig Cash – wenn du die richtigen Leute findest.</li>
+      </ul>
+      <button id="btn-start">Spiel starten</button>
+      <button id="btn-reset" class="ghost">Spielstand löschen</button>
+      <p class="fineprint">Fiktives Spiel. Alle Personen, Preise und Orte sind erfunden.</p>
+    </div>
+  </section>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
